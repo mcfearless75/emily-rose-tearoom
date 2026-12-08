@@ -8,6 +8,7 @@ export default function Footer() {
           <h3 className="font-serif text-xl text-white mb-2">Emily Rose Tearoom</h3>
           <p className="text-sm">36 Fobbing Road<br />Corringham, Essex<br />SS17 9BG</p>
           <p className="text-sm mt-2"><a href="tel:01375768400" className="hover:text-emerald">01375 768400</a></p>
+          <p className="text-sm"><a href="mailto:emilyrosetearoom@gmail.com" className="hover:text-emerald">emilyrosetearoom@gmail.com</a></p>
         </div>
         <div>
           <h4 className="font-medium mb-2 text-emerald-200">Hours</h4>

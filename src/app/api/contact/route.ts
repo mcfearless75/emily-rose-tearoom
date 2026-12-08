@@ -1,5 +1,15 @@
 import { NextResponse } from "next/server";
 
+const TO = "emilyrosetearoom@gmail.com";
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -10,37 +20,38 @@ export async function POST(request: Request) {
     }
 
     const resendKey = process.env.RESEND_API_KEY;
-    if (resendKey) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "Emily Rose Tearoom <onboarding@resend.dev>",
-          to: ["your-email@example.com"],
-          subject: `Website enquiry: ${subject || "General"} from ${name}`,
-          html: `
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> ${email}</p>
-            <p><strong>Phone:</strong> ${phone || "-"}</p>
-            <p><strong>Subject:</strong> ${subject}</p>
-            <p><strong>Message:</strong></p>
-            <p>${message.replace(/\n/g, "<br>")}</p>
-          `,
-        }),
-      });
-
-      if (!res.ok) {
-        console.error("Resend error", await res.text());
-        return NextResponse.json({ error: "Email failed" }, { status: 500 });
-      }
-    } else {
-      console.log("Contact form submission (no RESEND_API_KEY):", { name, email, phone, subject, message });
+    if (!resendKey) {
+      return NextResponse.json({ delivered: false, to: TO });
     }
 
-    return NextResponse.json({ success: true });
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: "Emily Rose Tearoom <onboarding@resend.dev>",
+        to: [TO],
+        reply_to: email,
+        subject: `Website enquiry: ${subject || "General"} from ${name}`,
+        html: `
+          <p><strong>Name:</strong> ${escapeHtml(String(name))}</p>
+          <p><strong>Email:</strong> ${escapeHtml(String(email))}</p>
+          <p><strong>Phone:</strong> ${escapeHtml(String(phone || "-"))}</p>
+          <p><strong>Subject:</strong> ${escapeHtml(String(subject || ""))}</p>
+          <p><strong>Message:</strong></p>
+          <p>${escapeHtml(String(message)).replace(/\n/g, "<br>")}</p>
+        `,
+      }),
+    });
+
+    if (!res.ok) {
+      console.error("Resend error", await res.text());
+      return NextResponse.json({ delivered: false, to: TO }, { status: 502 });
+    }
+
+    return NextResponse.json({ delivered: true, to: TO });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

@@ -2,11 +2,33 @@
 
 import { useState } from "react";
 
+const INBOX = "emilyrosetearoom@gmail.com";
+
 declare global {
   interface Window {
     dataLayer?: Record<string, unknown>[];
     gtag?: (...args: unknown[]) => void;
   }
+}
+
+function trackLead(subject: string) {
+  const params = { form_name: "contact", enquiry_type: subject };
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ event: "generate_lead", ...params });
+  if (typeof window.gtag === "function") {
+    window.gtag("event", "generate_lead", params);
+  }
+}
+
+function mailtoLink(data: { name: string; email: string; phone: string; subject: string; message: string }) {
+  const body = [
+    data.message,
+    "",
+    `Name: ${data.name}`,
+    `Email: ${data.email}`,
+    `Phone: ${data.phone || "-"}`,
+  ].join("\n");
+  return `mailto:${INBOX}?subject=${encodeURIComponent(`Website enquiry: ${data.subject}`)}&body=${encodeURIComponent(body)}`;
 }
 
 export default function ContactForm() {
@@ -29,19 +51,18 @@ export default function ContactForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
+    const result = await res.json().catch(() => ({}));
 
-    if (res.ok) {
-      const params = { form_name: "contact", enquiry_type: data.subject };
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({ event: "generate_lead", ...params });
-      if (typeof window.gtag === "function") {
-        window.gtag("event", "generate_lead", params);
-      }
+    if (res.ok && result.delivered) {
+      trackLead(data.subject);
       setStatus("Thank you - we'll be in touch soon.");
       form.reset();
-    } else {
-      setStatus("Something went wrong. Please call us instead.");
+      return;
     }
+
+    trackLead(data.subject);
+    window.location.href = mailtoLink(data);
+    setStatus(`Your email app will open, addressed to ${INBOX}. Please press send so Kelly receives it.`);
   }
 
   return (
@@ -65,6 +86,8 @@ export default function ContactForm() {
           <option>Booking / Afternoon tea</option>
           <option>Birthday or celebration</option>
           <option>Baby shower</option>
+          <option>Private hire</option>
+          <option>Event catering</option>
         </select>
       </div>
       <div>
