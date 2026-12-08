@@ -55,14 +55,14 @@ export default function ContactForm() {
 
     if (res.ok && result.delivered) {
       trackLead(data.subject);
-      setStatus("Thank you - we'll be in touch soon.");
+      setStatus("Thank you. Your message has been emailed to the tearoom.");
       form.reset();
       return;
     }
 
     trackLead(data.subject);
     window.location.href = mailtoLink(data);
-    setStatus(`Your email app will open, addressed to ${INBOX}. Please press send so Kelly receives it.`);
+    setStatus(`We could not send that automatically. Your email app will open, addressed to ${INBOX}. Please press send.`);
   }
 
   return (

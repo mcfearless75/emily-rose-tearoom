@@ -2,14 +2,6 @@ import { NextResponse } from "next/server";
 
 const TO = "emilyrosetearoom@gmail.com";
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -19,36 +11,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
 
-    const resendKey = process.env.RESEND_API_KEY;
-    if (!resendKey) {
-      return NextResponse.json({ delivered: false, to: TO });
-    }
-
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await fetch(`https://formsubmit.co/ajax/${TO}`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${resendKey}`,
         "Content-Type": "application/json",
+        Accept: "application/json",
       },
       body: JSON.stringify({
-        from: "Emily Rose Tearoom <onboarding@resend.dev>",
-        to: [TO],
-        reply_to: email,
-        subject: `Website enquiry: ${subject || "General"} from ${name}`,
-        html: `
-          <p><strong>Name:</strong> ${escapeHtml(String(name))}</p>
-          <p><strong>Email:</strong> ${escapeHtml(String(email))}</p>
-          <p><strong>Phone:</strong> ${escapeHtml(String(phone || "-"))}</p>
-          <p><strong>Subject:</strong> ${escapeHtml(String(subject || ""))}</p>
-          <p><strong>Message:</strong></p>
-          <p>${escapeHtml(String(message)).replace(/\n/g, "<br>")}</p>
-        `,
+        name,
+        email,
+        phone: phone || "-",
+        subject: subject || "General enquiry",
+        message,
+        _subject: `Website enquiry: ${subject || "General"} from ${name}`,
+        _replyto: email,
+        _template: "table",
+        _captcha: "false",
       }),
     });
 
-    if (!res.ok) {
-      console.error("Resend error", await res.text());
-      return NextResponse.json({ delivered: false, to: TO }, { status: 502 });
+    const result = await res.json().catch(() => ({}));
+    const note = String(result.message || "");
+    const delivered = res.ok && result.success === "true" && /submitted successfully/i.test(note);
+
+    if (!delivered) {
+      console.error("Form email not delivered", note);
+      return NextResponse.json(
+        { delivered: false, to: TO, needsActivation: /activation/i.test(note) },
+        { status: 502 },
+      );
     }
 
     return NextResponse.json({ delivered: true, to: TO });
